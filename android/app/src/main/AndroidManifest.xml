@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.codewithandrea.open_weather_example_flutter">
+    package="com.treganoking.weather_app">
    <application
         android:label="open_weather_example_flutter"
         android:name="${applicationName}"

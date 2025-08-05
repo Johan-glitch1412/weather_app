@@ -7,5 +7,6 @@ import 'package:get_it/get_it.dart';
 final sl = GetIt.instance;
 
 void setupInjection() {
-  //TODO setup injection using 'api_key' instance name. Refer to https://pub.dev/packages/get_it for documentation
+  const weatherAPIKey = '75cbd0fb2e57a80635886078abd083de';
+  sl.registerSingleton(weatherAPIKey, instanceName: 'api_key');
 }

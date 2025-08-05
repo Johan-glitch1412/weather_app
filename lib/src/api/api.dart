@@ -29,11 +29,12 @@ class OpenWeatherMapAPI {
     );
   }
 
+  // Fetch cnt of 40 else the 6th days data is incomplete
   Map<String, dynamic> cityQueryParameters(String city) => {
         "q": city,
         "appid": apiKey,
         "units": "metric",
         "type": "like",
-        "cnt": "30",
+        "cnt": "40",
       };
 }

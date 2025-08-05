@@ -27,6 +27,15 @@ class _CitySearchRowState extends State<CitySearchBox> {
     super.dispose();
   }
 
+  // Submits the search only if the input is non-empty and different from the current city.
+  void _submitSearch(BuildContext context, String city) {
+    final provider = context.read<WeatherProvider>();
+    final trimmed = city.trim();
+    if (trimmed.isEmpty || trimmed == provider.city) return;
+
+    provider.city = trimmed; // this triggers fetchWeather()
+  }
+
   // circular radius
   @override
   Widget build(BuildContext context) {
@@ -37,9 +46,33 @@ class _CitySearchRowState extends State<CitySearchBox> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Expanded(
+            Expanded(
               child: TextField(
-                //TODO make component functional and add style
+                controller: _searchController,
+                textAlign: TextAlign.center,
+                textCapitalization: TextCapitalization.words,
+                style: const TextStyle(color: Colors.black),
+                decoration: const InputDecoration(
+                  fillColor: Colors.white,
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(_radius),
+                      bottomLeft: Radius.circular(_radius),
+                    ),
+                  ),
+                ),
+                onTap: () {
+                  // Highlight all text when tapped
+                  _searchController.selection = TextSelection(
+                    baseOffset: 0,
+                    extentOffset: _searchController.text.length,
+                  );
+                },
+                // Allow user to press Enter to search
+                onSubmitted: (value) {
+                  _submitSearch(context, value);
+                },
               ),
             ),
             InkWell(
@@ -54,13 +87,14 @@ class _CitySearchRowState extends State<CitySearchBox> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 15.0),
-                  child: Text('search', style: Theme.of(context).textTheme.bodyLarge),
+                  child: Text('search',
+                      style: Theme.of(context).textTheme.bodyLarge),
                 ),
               ),
               onTap: () {
                 FocusScope.of(context).unfocus();
                 context.read<WeatherProvider>().city = _searchController.text;
-                //TODO search weather
+                _submitSearch(context, _searchController.text);
               },
             )
           ],

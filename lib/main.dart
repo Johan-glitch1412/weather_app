@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:open_weather_example_flutter/src/api/api.dart';
 import 'package:open_weather_example_flutter/src/api/api_keys.dart';
 import 'package:open_weather_example_flutter/src/features/weather/application/providers.dart';
-import 'package:open_weather_example_flutter/src/features/weather/presentation/weather_page.dart';
+import 'package:open_weather_example_flutter/src/features/weather/data/weather_repository.dart';
+import 'package:open_weather_example_flutter/src/features/weather/presentation/screens/weather_page.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -41,9 +44,26 @@ class MyApp extends StatelessWidget {
       ),
       home: MultiProvider(
           providers: [
-            ChangeNotifierProvider<WeatherProvider>(create: (_) => WeatherProvider(), lazy: false),
+            ChangeNotifierProvider<WeatherProvider>(
+                // Updated to inject HttpWeatherRepository into WeatherProvider for easier testing and better structure.
+                create: (_) => WeatherProvider(
+                      HttpWeatherRepository(
+                        api: OpenWeatherMapAPI(
+                            sl<String>(instanceName: 'api_key')),
+                        client: http.Client(),
+                      ),
+                    ),
+                lazy: false),
           ],
           builder: (context, _) {
+            // Trigger fetchWeather after the first frame to ensure context is available and avoid calling during build.
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final provider =
+                  Provider.of<WeatherProvider>(context, listen: false);
+              provider.city = 'London';
+              provider.fetchWeather();
+            });
+
             return const WeatherPage(city: 'London');
           }),
     );
