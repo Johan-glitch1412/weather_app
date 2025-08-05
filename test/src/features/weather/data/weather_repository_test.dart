@@ -1,8 +1,13 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:open_weather_example_flutter/src/api/api.dart';
+import 'package:open_weather_example_flutter/src/features/weather/application/providers.dart';
+import 'package:open_weather_example_flutter/src/api/api_exception.dart';
 import 'package:open_weather_example_flutter/src/features/weather/data/weather_repository.dart';
+import 'package:open_weather_example_flutter/src/features/weather/model/current_weather/weather.dart';
+import 'package:provider/provider.dart';
 
 class MockHttpClient extends Mock implements http.Client {}
 
@@ -69,16 +74,83 @@ void main() {
   test('repository with mocked http client, success', () async {
     final mockHttpClient = MockHttpClient();
     final api = OpenWeatherMapAPI('apiKey');
-    final weatherRepository = HttpWeatherRepository(api: api, client: mockHttpClient);
+    final weatherRepository =
+        HttpWeatherRepository(api: api, client: mockHttpClient);
     //TODO Mock http and ensure weather is correct
+    when(() => mockHttpClient.get(api.weather('London'))).thenAnswer(
+        (_) => Future.value(http.Response(encodedWeatherJsonResponse, 200)));
+    final weather = await weatherRepository.getWeather(city: 'London');
+    // expectations
+    expect(weather, expectedWeatherFromJson);
   });
 
   test('repository with mocked http client, failure', () async {
     final mockHttpClient = MockHttpClient();
     final api = OpenWeatherMapAPI('apiKey');
-    final weatherRepository = HttpWeatherRepository(api: api, client: mockHttpClient);
-    //TODO Mock http 404 and ensure api returns CityNotFoundException
+    final weatherRepository =
+        HttpWeatherRepository(api: api, client: mockHttpClient);
+
+    // Mock 404 as per the TODO
+    when(() => mockHttpClient.get(api.weather('London')))
+        .thenAnswer((_) => Future.value(http.Response('{}', 404)));
+
+    // Update expectation based on what the code is expected to throw
+    expect(
+        () => weatherRepository.getWeather(city: 'London'),
+        throwsA(
+            isA<CityNotFoundException>())); // or APIException if not defined
   });
 
   //TODO test providers data as well
+  testWidgets('WeatherProvider updates weather data from repository',
+      (tester) async {
+    final mockHttpClient = MockHttpClient();
+    final api = OpenWeatherMapAPI('apiKey');
+    final weatherRepository =
+        HttpWeatherRepository(api: api, client: mockHttpClient);
+
+    // Mock the Weather call
+    when(() => mockHttpClient.get(api.weather('London'))).thenAnswer(
+        (_) async => http.Response(encodedWeatherJsonResponse, 200));
+
+    // Mock the Forecast call
+    when(() => mockHttpClient.get(api.forecast('London'))).thenAnswer(
+        (_) async =>
+            http.Response('{"list": []}', 200)); // mock minimal forecast
+
+    final provider = WeatherProvider(weatherRepository);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChangeNotifierProvider.value(
+          value: provider,
+          child: Builder(builder: (context) {
+            return Column(
+              children: [
+                Text(provider.city),
+                Builder(builder: (context) {
+                  final w = context.watch<WeatherProvider>();
+                  return w.currentWeatherProvider != null
+                      ? Text(w.currentWeatherProvider!.icon)
+                      : const SizedBox();
+                }),
+              ],
+            );
+          }),
+        ),
+      ),
+    );
+
+    // Await fetch explicitly
+    await tester.runAsync(() async {
+      await provider.fetchWeather();
+    });
+
+    // Rebuild the widget tree after provider updated
+    await tester.pumpAndSettle();
+
+    // Should now see '01d'
+    expect(find.text('London'), findsOneWidget);
+    expect(find.text('01d'), findsOneWidget);
+  });
 }

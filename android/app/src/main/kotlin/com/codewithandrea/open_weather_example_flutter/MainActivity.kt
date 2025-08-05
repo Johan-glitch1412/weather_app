@@ -1,4 +1,4 @@
-package com.codewithandrea.open_weather_example_flutter
+package com.treganoking.weather_app
 
 import io.flutter.embedding.android.FlutterActivity
 
