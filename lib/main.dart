@@ -1,12 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:open_weather_example_flutter/src/api/api_keys.dart';
+import 'package:open_weather_example_flutter/src/constants/app_colors.dart';
 import 'package:open_weather_example_flutter/src/features/weather/application/providers.dart';
 import 'package:open_weather_example_flutter/src/features/weather/presentation/weather_page.dart';
 import 'package:provider/provider.dart';
 
 void main() {
   setupInjection();
-  runApp(const MyApp());
+  //runApp(const MyApp());
+  runApp( MultiProvider(
+      providers: [
+        ChangeNotifierProvider<WeatherProvider>(create: (_) => WeatherProvider(), lazy: false),
+      ],
+      child: const MyApp(),
+  ));
 }
 
 class MyApp extends StatelessWidget {
@@ -38,14 +45,18 @@ class MyApp extends StatelessWidget {
           bodyLarge: const TextStyle(color: Colors.white),
           bodySmall: const TextStyle(color: Colors.white70, fontSize: 13),
         ),
+        appBarTheme: const AppBarTheme(
+          color: AppColors.rainBlueLight,
+        ),
       ),
-      home: MultiProvider(
+      /*home: MultiProvider(
           providers: [
             ChangeNotifierProvider<WeatherProvider>(create: (_) => WeatherProvider(), lazy: false),
           ],
           builder: (context, _) {
             return const WeatherPage(city: 'London');
-          }),
+          }),*/
+      home: const WeatherPage(city: 'London'),
     );
   }
 }
