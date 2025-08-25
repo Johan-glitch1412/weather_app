@@ -47,9 +47,9 @@ class HttpWeatherRepository{
   //Check city value is provided, throw an exception if not
   _checkResponseCode(int http_return_code){
     if(http_return_code == 404){
-      throw CityNotFoundException;
+      throw CityNotFoundException();
     }else if(http_return_code == 401){
-      throw InvalidApiKeyException;
+      throw InvalidApiKeyException();
     }else if(http_return_code >= 400 && http_return_code <= 500){
       throw UnknownException();
     }
