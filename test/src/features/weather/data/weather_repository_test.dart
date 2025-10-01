@@ -1,7 +1,13 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:open_weather_example_flutter/src/api/api.dart';
+import 'package:open_weather_example_flutter/src/features/weather/application/providers.dart';
+import 'package:open_weather_example_flutter/src/features/weather/data/api_exception.dart';
+import 'package:open_weather_example_flutter/src/features/weather/data/forecast_data.dart';
+import 'package:open_weather_example_flutter/src/features/weather/data/weather_data.dart';
 import 'package:open_weather_example_flutter/src/features/weather/data/weather_repository.dart';
 
 class MockHttpClient extends Mock implements http.Client {}
@@ -53,32 +59,82 @@ const encodedWeatherJsonResponse = """
   }  
 """;
 
-final expectedWeatherFromJson = Weather(
-  weatherParams: WeatherParams(temp: 282.55, tempMin: 280.37, tempMax: 284.26),
-  weatherInfo: [
-    WeatherInfo(
-      description: 'clear sky',
-      icon: '01d',
-      main: 'Clear',
-    )
-  ],
-  dt: 1560350645,
-);
-
+final expectedWeatherFromJson =
+    WeatherData.fromJson(json.decode(encodedWeatherJsonResponse));
+    
+class MockHttpWeatherRepository extends Mock implements HttpWeatherRepository {}
 void main() {
-  test('repository with mocked http client, success', () async {
-    final mockHttpClient = MockHttpClient();
-    final api = OpenWeatherMapAPI('apiKey');
-    final weatherRepository = HttpWeatherRepository(api: api, client: mockHttpClient);
-    //TODO Mock http and ensure weather is correct
-  });
+  group('WeatherProvider', () {
+    late MockHttpClient mockHttpClient;
+    late OpenWeatherMapAPI api;
+    late HttpWeatherRepository weatherRepository;
+    late WeatherProvider weatherProvider;
+    late HttpWeatherRepository mockRepository;
 
-  test('repository with mocked http client, failure', () async {
-    final mockHttpClient = MockHttpClient();
-    final api = OpenWeatherMapAPI('apiKey');
-    final weatherRepository = HttpWeatherRepository(api: api, client: mockHttpClient);
-    //TODO Mock http 404 and ensure api returns CityNotFoundException
-  });
+    setUp(() {
+      mockHttpClient = MockHttpClient();
+      api = OpenWeatherMapAPI('apiKey');
+      weatherRepository =
+          HttpWeatherRepository(api: api, client: mockHttpClient);
+      mockRepository = MockHttpWeatherRepository();
+      weatherProvider = WeatherProvider(repository: mockRepository);
+    });
 
-  //TODO test providers data as well
+    test('repository with mocked http client, success', () async {
+      when(() => mockHttpClient.get(api.weather('Mountain View'))).thenAnswer(
+          (_) async => http.Response(encodedWeatherJsonResponse, 200));
+
+      final result = await weatherRepository.getWeather(city: 'Mountain View');
+      expect(result.temp.celsius, 282.55);
+      expect(result.minTemp.celsius, 280.37);
+      expect(result.maxTemp.celsius, 284.26);
+      expect(result.iconUrl, 'https://openweathermap.org/img/wn/01d@2x.png');
+    });
+
+    //TODO test providers data as well
+    test('repository with mocked http client, failure', () async {
+      when(() => mockHttpClient.get(api.weather('Unknown City')))
+          .thenAnswer((_) async => http.Response('Not found', 404));
+      expect(
+        () async => await weatherRepository.getWeather(city: 'Unknown City'),
+        throwsA(isA<CityNotFoundException>()),
+      );
+    });
+
+    test('getWeatherData success updates state and data', () async {
+      when(() => mockRepository.getWeather(city: any(named: 'city')))
+          .thenAnswer((_) async => expectedWeatherFromJson);
+      when(() => mockRepository.getForecast(city: any(named: 'city')))
+          .thenAnswer((_) async => ForecastData(entries: []));
+
+      await weatherProvider.getWeatherData();
+
+      expect(weatherProvider.weatherStatus, WeatherStatus.loaded);
+      expect(weatherProvider.currentWeatherProvider, isNotNull);
+      expect(weatherProvider.currentWeatherProvider!.temp.celsius, 282.55);
+      expect(weatherProvider.errorMessage, isNull);
+    });
+
+    test('getWeatherData failure updates state and errorMessage', () async {
+      when(() => mockRepository.getWeather(city: any(named: 'city')))
+          .thenThrow(Exception('Failed to load weather data'));
+
+      await weatherProvider.getWeatherData();
+
+      expect(weatherProvider.weatherStatus, WeatherStatus.error);
+      expect(weatherProvider.errorMessage, isNotNull);
+    });
+
+    test('getForecastData updates hourlyWeatherProvider', () async {
+      final forecastData = ForecastData(entries: []);
+      when(() => mockRepository.getForecast(city: any(named: 'city')))
+          .thenAnswer((_) async => forecastData);
+
+      await weatherProvider.getForecastData();
+
+      expect(weatherProvider.hourlyWeatherProvider, forecastData);
+    });
+  });
 }
+
+

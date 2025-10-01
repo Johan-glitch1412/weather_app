@@ -4,7 +4,8 @@ import 'package:open_weather_example_flutter/src/features/weather/application/pr
 import 'package:provider/provider.dart';
 
 class CitySearchBox extends StatefulWidget {
-  const CitySearchBox({super.key});
+  final String? initialCity;
+  const CitySearchBox({super.key, this.initialCity});
 
   @override
   State<CitySearchBox> createState() => _CitySearchRowState();
@@ -18,7 +19,7 @@ class _CitySearchRowState extends State<CitySearchBox> {
   @override
   void initState() {
     super.initState();
-    _searchController.text = context.read<WeatherProvider>().city;
+    _searchController.text = widget.initialCity ?? context.read<WeatherProvider>().city;
   }
 
   @override
@@ -37,9 +38,29 @@ class _CitySearchRowState extends State<CitySearchBox> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Expanded(
+            Expanded(
               child: TextField(
-                //TODO make component functional and add style
+                controller: _searchController,
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: Colors.white.withOpacity(0.3),
+                  hintText: 'Enter city name',
+                  hintStyle: const TextStyle(color: Colors.white70),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  border: const OutlineInputBorder(
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(_radius),
+                      bottomLeft: Radius.circular(_radius),
+                    ),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                style: const TextStyle(color: Colors.white),
+                onSubmitted: (value) {
+                  FocusScope.of(context).unfocus();
+                  context.read<WeatherProvider>().city = value;
+                  context.read<WeatherProvider>().getWeatherData();
+                },
               ),
             ),
             InkWell(
@@ -60,7 +81,7 @@ class _CitySearchRowState extends State<CitySearchBox> {
               onTap: () {
                 FocusScope.of(context).unfocus();
                 context.read<WeatherProvider>().city = _searchController.text;
-                //TODO search weather
+                context.read<WeatherProvider>().getWeatherData();
               },
             )
           ],
